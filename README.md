@@ -157,3 +157,12 @@ caber inteiro na memória.
 - O banco é SQLite local e os áudios ficam em `data/uploads`. Para publicar em
   serverless (Vercel, por exemplo) é preciso trocar por Postgres ou Turso e
   mover os áudios para um storage de objetos.
+
+## Licença
+
+[MIT](LICENSE).
+
+Os modelos usados em tempo de execução têm licença própria e são baixados do
+Hugging Face pelo navegador: [Whisper](https://huggingface.co/openai/whisper-large-v3)
+(MIT) e [pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0)
+(MIT, com termos de uso que exigem aceite na página do modelo).
