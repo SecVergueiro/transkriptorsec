@@ -1,5 +1,7 @@
 # Transktor
 
+[![CI](https://github.com/SecVergueiro/transkriptorsec/actions/workflows/ci.yml/badge.svg)](https://github.com/SecVergueiro/transkriptorsec/actions/workflows/ci.yml)
+
 Transcritor de áudio que roda o modelo **dentro do navegador**. O arquivo não é
 enviado para nenhuma API de IA: o Whisper é baixado uma vez, fica no cache do
 navegador e a partir daí a transcrição funciona até offline.
@@ -70,6 +72,8 @@ npm run eval:diar  # mede o acerto da separação de falantes
   modelo de dados e como estender o projeto.
 - **[docs/API.md](docs/API.md)** — referência dos endpoints REST, com os
   formatos de requisição e resposta.
+- **[docs/DEPLOY.md](docs/DEPLOY.md)** — como publicar na Vercel com Turso e,
+  opcionalmente, Vercel Blob para o áudio.
 
 ## Como está organizado
 

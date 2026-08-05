@@ -430,4 +430,9 @@ presentes. Basta configurar:
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob, para guardar o áudio (opcional) |
 
 Sem as duas primeiras o app cai no SQLite local; sem a terceira, roda sem
-guardar áudio.
+guardar áudio. O passo a passo está em [DEPLOY.md](./DEPLOY.md).
+
+Uma ressalva: a CLI do Prisma **não reconhece o esquema `libsql://`** (responde
+`P1013`), então `prisma migrate deploy` não funciona contra o Turso. As
+migrações continuam normais no banco local, e no Turso o schema é aplicado como
+SQL — `prisma/schema-completo.sql`, gerado por `prisma migrate diff`.
