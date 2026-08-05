@@ -54,9 +54,22 @@ const comandos = sql
   .map((c) => c.trim())
   .filter((c) => c && !c.split("\n").every((linha) => linha.trim().startsWith("--")));
 
-// Mostra o host sem expor o token.
-console.log(`banco:  ${new URL(url).host}`);
-console.log(`schema: ${comandos.length} comandos\n`);
+/** Le a permissao declarada no JWT, sem revelar o token. */
+function permissaoDoToken(token) {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+    if (payload.a === "ro") return "somente leitura";
+    if (payload.a === "rw") return "leitura e escrita";
+    return payload.a ? `"${payload.a}"` : "acesso completo";
+  } catch {
+    return "nao foi possivel ler";
+  }
+}
+
+// Mostra o host e a permissao sem expor o token.
+console.log(`banco:     ${new URL(url).host}`);
+console.log(`permissao: ${permissaoDoToken(authToken)}`);
+console.log(`schema:    ${comandos.length} comandos\n`);
 
 const client = createClient({ url, authToken });
 
@@ -67,12 +80,25 @@ try {
       await client.execute(comando);
       console.log(`  ok      ${resumo}...`);
     } catch (erro) {
-      // Reaplicar o schema num banco que ja tem as tabelas nao e um erro.
       const mensagem = String(erro?.message ?? erro);
+
+      // Reaplicar o schema num banco que ja tem as tabelas nao e um erro.
       if (/already exists/i.test(mensagem)) {
         console.log(`  existe  ${resumo}...`);
         continue;
       }
+
+      // O erro mais comum aqui e token so-leitura, e o stack trace nao ajuda.
+      if (erro?.code === "BLOCKED" || /write permission|forbidden/i.test(mensagem)) {
+        console.error(`\nO token nao tem permissao de escrita: ${permissaoDoToken(authToken)}`);
+        console.error(
+          "Crie um com acesso completo. Na CLI o padrao ja e completo:\n" +
+            "  turso db tokens create <nome-do-banco> -e none\n" +
+            "No painel, escolha Full Access em vez de Read Only ao gerar.",
+        );
+        process.exit(1);
+      }
+
       throw erro;
     }
   }
