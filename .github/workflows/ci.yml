@@ -33,6 +33,11 @@ jobs:
       - name: Gerar o cliente do Prisma
         run: npx prisma generate
 
+      # O Next gera os tipos das rotas (LayoutProps, PageProps) em .next/types.
+      # Sem isso o typecheck falha em CI, onde .next ainda nao existe.
+      - name: Gerar os tipos das rotas
+        run: npx next typegen
+
       - name: Typecheck
         run: npx tsc --noEmit
 
