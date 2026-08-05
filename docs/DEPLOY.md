@@ -13,15 +13,24 @@ não serve. O [Turso](https://turso.tech) é SQLite distribuído: o mesmo schema
 mesmo adapter, sem mudar nada no código.
 
 1. Crie a conta (dá para entrar com o GitHub) e crie um banco.
-2. **Aplique o schema.** Cole o conteúdo de
-   [`prisma/schema-completo.sql`](../prisma/schema-completo.sql) no shell SQL do
-   banco, pelo painel do Turso ou pela CLI:
+2. Gere um token: `turso db tokens create <nome-do-banco>`, ou pegue no painel.
+3. **Aplique o schema.** Ponha a URL e o token no `.env` local (que é ignorado
+   pelo git) e rode:
+
+   ```bash
+   npm run db:turso
+   ```
+
+   O script aplica [`prisma/schema-completo.sql`](../prisma/schema-completo.sql)
+   e é seguro repetir: comandos cujas tabelas já existem são pulados. Ele se
+   recusa a rodar se a `DATABASE_URL` não for `libsql://`, para não confundir
+   com o banco local.
+
+   Se preferir sem o script, cole o mesmo SQL no shell do banco:
 
    ```bash
    turso db shell <nome-do-banco> < prisma/schema-completo.sql
    ```
-
-3. Guarde a URL (`libsql://...`) e um token de autenticação.
 
 > **Por que não `prisma migrate deploy`?** A CLI do Prisma não reconhece o
 > esquema `libsql://` — ela responde `P1013: The provided database string is

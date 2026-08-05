@@ -13,6 +13,7 @@
     "eval:audio": "node eval/preparar-audio.mjs",
     "eval:diar": "node eval/diarizacao.mjs",
     "db:migrate": "prisma migrate dev",
+    "db:turso": "node scripts/aplicar-schema-turso.mjs",
     "db:studio": "prisma studio"
   },
   "dependencies": {
@@ -25,6 +26,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@libsql/client": "^0.17.4",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
