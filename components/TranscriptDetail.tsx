@@ -139,7 +139,9 @@ export function TranscriptDetail({ record }: { record: TranscriptionRecord }) {
       </header>
 
       {record.audioPath && (
-        <div className="sticky top-4 z-20">
+        // O fundo sangra para fora do padding da pagina: sem ele, o conteudo
+        // que rola por tras aparece nas bordas do player fixo.
+        <div className="sticky top-0 z-20 -mx-6 bg-canvas/90 px-6 py-3 backdrop-blur-md">
           <AudioPlayer
             ref={playerRef}
             src={`/api/transcriptions/${record.id}/audio`}

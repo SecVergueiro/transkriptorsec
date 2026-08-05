@@ -120,10 +120,16 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
   );
 
   const bars = useMemo(() => normalizeWaveform(waveform), [waveform]);
-  const speakerRibbon = useMemo(
-    () => (total > 0 ? buildRibbon(segments, total) : []),
-    [segments, total],
-  );
+
+  // Com um falante so, a faixa vira uma barra cheia sob a onda e passa a ser
+  // lida como progresso de reproducao. Ela so informa algo a partir de dois.
+  const speakerRibbon = useMemo(() => {
+    if (total <= 0) return [];
+    const distinct = new Set(
+      segments.map((segment) => segment.speaker).filter((speaker) => speaker != null),
+    );
+    return distinct.size >= 2 ? buildRibbon(segments, total) : [];
+  }, [segments, total]);
 
   return (
     <section
