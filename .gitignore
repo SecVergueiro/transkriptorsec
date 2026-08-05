@@ -48,3 +48,6 @@ next-env.d.ts
 
 # audios enviados pelo usuario
 /data
+
+# audios de teste: baixados e gerados por npm run eval:audio
+/eval/fixtures

@@ -18,8 +18,9 @@ exportação de legendas.
   teclado e mudar a velocidade de reprodução.
 - **Timestamps por trecho** — clicar num trecho leva o player até aquele ponto,
   e o trecho em reprodução fica destacado.
-- **Separação de falantes** (experimental) — `pyannote-segmentation-3.0` rodando
-  em janelas sobrepostas, com costura de identidade entre janelas.
+- **Separação de falantes** — `pyannote-segmentation-3.0` em janelas sobrepostas.
+  Funciona mecanicamente, mas **acerta perto do acaso**: veja os números medidos
+  em [Decisões](#decisões-que-valem-explicação) antes de contar com ela.
 - **Exportação** — SRT, VTT, texto corrido e texto com marcação de tempo.
 - **Processamento em lote** — vários arquivos entram numa fila e são transcritos em sequência.
 - **CRUD** — listar, abrir, renomear, anotar e excluir; o áudio guardado é apagado junto.
@@ -57,6 +58,9 @@ convém escolher o modelo `tiny` ou `base` nesse caso.
 npm test           # 36 testes das funções puras
 npm run build      # build de produção
 npm run db:studio  # inspecionar o banco
+
+npm run eval:audio # baixa vozes públicas e monta os diálogos de teste
+npm run eval:diar  # mede o acerto da separação de falantes
 ```
 
 ## Documentação
@@ -112,10 +116,21 @@ foi treinado em janelas de 10 segundos e numera os falantes **localmente**: o
 áudio é percorrido em janelas de 10 s com 2 s de sobreposição, e as identidades
 são costuradas comparando quem fala na região sobreposta (`lib/diarization.ts`).
 
-Isso funciona bem numa conversa entre duas pessoas, mas **não é diarização de
-verdade**: falta a etapa de *embeddings* de voz com clusterização global. Em
-áudios longos, com muitas trocas ou vozes parecidas, a identidade pode trocar no
-meio. Por isso a opção aparece marcada como experimental na interface.
+**Medi, e o resultado é ruim.** Com dois áudios de teste montados a partir de
+vozes humanas reais e gabarito exato, o acerto por tempo de fala ficou em
+**57,2%** e **33,9%** — sendo que o acaso, com duas pessoas, é 50%. O modo de
+falhar é fragmentar: para duas pessoas ele chegou a criar cinco identidades, e
+como cada uma sobrando conta como erro, o resultado desce abaixo do acaso.
+
+Testei sete combinações de janela e sobreposição; nenhuma foi boa nos dois
+áudios ao mesmo tempo. **Não é questão de ajuste de parâmetro** — falta a etapa
+que os sistemas sérios têm: *embeddings* de voz com clusterização global.
+Costurar identidades apenas pela sobreposição entre janelas vizinhas não
+propaga identidade ao longo do tempo.
+
+Os números saem de `npm run eval:diar`, e a metodologia com suas ressalvas está
+em [docs/ARQUITETURA.md](docs/ARQUITETURA.md). Trate a separação de falantes
+como uma demonstração da mecânica, não como recurso confiável.
 
 O modelo também tem classes próprias para fala sobreposta (duas pessoas ao mesmo
 tempo); nesses trechos atribuímos o primeiro falante do par, porque manter a
@@ -153,7 +168,8 @@ caber inteiro na memória.
 
 - O primeiro uso de cada modelo baixa os pesos; em conexão lenta isso demora.
 - Em WASM (sem WebGPU) os modelos maiores ficam impraticáveis.
-- A diarização é aproximada, pelos motivos acima.
+- A separação de falantes acerta perto do acaso (57,2% e 33,9% nos dois áudios
+  de teste, contra 50% de acaso). Não use para nada que dependa dela.
 - O banco é SQLite local e os áudios ficam em `data/uploads`. Para publicar em
   serverless (Vercel, por exemplo) é preciso trocar por Postgres ou Turso e
   mover os áudios para um storage de objetos.

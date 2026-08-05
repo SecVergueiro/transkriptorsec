@@ -424,7 +424,7 @@ function SettingsCard({
           checked={settings.diarize}
           onChange={(diarize) => onChange({ ...settings, diarize })}
           label="Separar falantes"
-          hint="Experimental. Baixa um modelo extra e deixa o processamento mais lento."
+          hint="Pouco confiavel: nos testes acerta perto do acaso com duas pessoas. Baixa um modelo extra e deixa o processamento mais lento."
         />
         <Checkbox
           checked={settings.keepAudio}

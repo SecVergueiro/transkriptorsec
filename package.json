@@ -9,6 +9,8 @@
     "build": "next build",
     "start": "next start",
     "test": "node --test \"lib/*.test.ts\"",
+    "eval:audio": "node eval/preparar-audio.mjs",
+    "eval:diar": "node eval/diarizacao.mjs",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio"
   },

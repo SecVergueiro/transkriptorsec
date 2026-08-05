@@ -208,24 +208,67 @@ Por fim, `assignSpeakers()` dá a cada trecho transcrito o falante com quem ele
 divide mais tempo, e renumera todos na ordem em que aparecem — para que
 "Falante 1" seja sempre quem fala primeiro.
 
-### O que isso não é
+### Quanto isso acerta, medido
+
+Não adianta opinar sobre um número desses. O repositório traz um harness que
+mede contra gabarito conhecido:
+
+```bash
+npm run eval:audio            # baixa as vozes e monta os diálogos
+npm run eval:diar             # mede
+npm run eval:diar -- --varrer # testa outras janelas e sobreposições
+```
+
+Resultado com a configuração em uso (janela de 10 s, sobreposição de 2 s):
+
+| Áudio | Pessoas | Detectadas | Acerto |
+| --- | --- | --- | --- |
+| `dialogo-jfk-ted` (26 s, 6 turnos) | 2 | 3 | **57,2%** |
+| `dialogo-mlk-ted` (31 s, 8 turnos) | 2 | 5 | **33,9%** |
+
+**O acaso, com duas pessoas, é 50%.** Ficar abaixo disso não é azar: significa
+que o modelo partiu os falantes em identidades demais. O casamento entre
+falantes previstos e reais é um-para-um, como no DER, então cada identidade
+inventada vira tempo errado — que é exatamente o erro que interessa enxergar.
+
+A varredura de sete combinações de janela e sobreposição não encontrou nenhuma
+boa nos dois áudios: a melhor no primeiro (10 s / 8 s, 71,5%) cai para 37,2% no
+segundo, e a melhor no segundo (15 s / 5 s, 45,5%) cai para 47,9% no primeiro.
+**O problema não é ajuste de parâmetro.**
+
+Como controle, áudio de uma pessoa só é classificado corretamente como um
+falante — o pipeline funciona; o que não funciona é distinguir duas pessoas ao
+longo do tempo.
+
+#### Ressalvas do método
+
+Os diálogos são montados alternando trechos de gravações diferentes, não são
+conversas espontâneas. Isso importa em duas direções:
+
+- **Torna o teste mais fácil** do que a realidade: cada pessoa vem sempre da
+  mesma gravação, então tem características de canal constantes, e não há fala
+  sobreposta nem interrupção.
+- **Não cobre** acústica de sala compartilhada, microfone único, sobreposição e
+  ruído de fundo — tudo isso deixaria o problema mais difícil.
+
+Ou seja: 57% e 34% são um limite **otimista**. Uma conversa real tende a ser pior.
+
+### Por que falha
+
+A costura por sobreposição só propaga identidade entre janelas **vizinhas**. Se
+alguém não fala nos 2 segundos de sobreposição entre duas janelas, não há como
+casá-lo com nenhum falante já conhecido, e ele ganha um número novo. Foi
+exatamente o que aconteceu: no primeiro diálogo, em 18,36 s, o modelo criou um
+terceiro falante para uma pessoa que já tinha falado antes.
 
 **Isto não é diarização de verdade.** Falta a etapa que os sistemas sérios têm:
 extrair um *embedding* de voz de cada trecho e agrupar esses embeddings
-globalmente, o que permite reconhecer a mesma pessoa mesmo depois de dez minutos
-de silêncio.
+globalmente, o que permite reconhecer a mesma pessoa depois de dez minutos
+calada. Fechar a lacuna exigiria um segundo modelo (embeddings de voz) mais
+clusterização — algo como o `wespeaker` que o pipeline completo do pyannote usa.
 
-A costura por sobreposição só propaga identidade entre janelas **vizinhas**.
-Consequências práticas:
-
-- Funciona bem em conversa entre duas pessoas que se alternam.
-- Em áudio longo, com muitas trocas ou vozes parecidas, a identidade pode trocar
-  no meio.
-- Alguém que fica calado por várias janelas e volta a falar provavelmente ganha
-  um número novo.
-
-Por isso a opção aparece marcada como **experimental** na interface. Fechar essa
-lacuna exigiria um segundo modelo (embeddings de voz) mais clusterização.
+Enquanto isso não existe, a opção fica marcada como pouco confiável na interface,
+e o número acima é o que ela vale.
 
 ## Modelo de dados
 
@@ -337,9 +380,14 @@ tarde: exportadores de legenda, costura de diarização, extração de picos e
 formatação de tempo. São 36 testes rodando no test runner nativo do Node, sem
 dependência extra.
 
-O que **não** é testado automaticamente: a interface e a inferência dos modelos.
-A primeira exigiria um runner de browser; a segunda depende de baixar centenas
-de MB e de ter GPU.
+Fora deles, `eval/` mede a qualidade da separação de falantes contra gabarito
+conhecido (veja [Quanto isso acerta](#quanto-isso-acerta-medido)). Não é um teste
+que passa ou falha: é uma medição, porque a pergunta ali não é "funciona?" e sim
+"acerta quanto?".
+
+O que **não** é testado automaticamente: a interface e a qualidade da
+transcrição. A primeira exigiria um runner de browser; a segunda, um conjunto de
+áudios com transcrição de referência.
 
 ## Como estender
 
