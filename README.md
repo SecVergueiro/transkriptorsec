@@ -31,7 +31,7 @@ exportação de legendas.
 | --- | --- |
 | Framework | Next.js 16 (App Router) + React 19 + TypeScript |
 | Estilo | Tailwind CSS v4 |
-| Banco | SQLite via Prisma 7 (driver adapter `better-sqlite3`) |
+| Banco | SQLite via Prisma 7 (driver adapter libSQL: arquivo local ou Turso) |
 | IA | `@huggingface/transformers` v4 (ONNX Runtime Web) num Web Worker |
 | Testes | test runner nativo do Node, sem dependências extras |
 
@@ -170,9 +170,10 @@ caber inteiro na memória.
 - Em WASM (sem WebGPU) os modelos maiores ficam impraticáveis.
 - A separação de falantes acerta perto do acaso (57,2% e 33,9% nos dois áudios
   de teste, contra 50% de acaso). Não use para nada que dependa dela.
-- O banco é SQLite local e os áudios ficam em `data/uploads`. Para publicar em
-  serverless (Vercel, por exemplo) é preciso trocar por Postgres ou Turso e
-  mover os áudios para um storage de objetos.
+- Em serverless sem Vercel Blob configurado, o áudio não é guardado: a
+  transcrição, a forma de onda e os falantes funcionam, mas não há reprodução.
+- O áudio guardado tem teto de 4 MB, por causa do limite de corpo de requisição
+  das funções serverless.
 
 ## Licença
 

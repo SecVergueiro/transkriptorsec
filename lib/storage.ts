@@ -1,8 +1,22 @@
 import { mkdir, open, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-/** Os audios ficam fora de `public/` para nao virarem URL adivinhavel. */
+/** Os audios locais ficam fora de `public/` para nao virarem URL adivinhavel. */
 const UPLOADS_DIR = path.join(process.cwd(), "data", "uploads");
+
+/**
+ * Teto do arquivo guardado. Em serverless o corpo da requisicao tem limite
+ * proprio (4,5 MB na Vercel), entao guardar mais do que isso falharia antes de
+ * chegar aqui. Passando do teto, a transcricao e salva sem o audio em vez de
+ * dar erro.
+ */
+export const MAX_UPLOAD_BYTES = Number(process.env.MAX_AUDIO_BYTES ?? 4 * 1024 * 1024);
+
+/** Maior pedaco devolvido numa unica resposta com `Range`. */
+export const MAX_CHUNK_BYTES = 4 * 1024 * 1024;
+
+/** Quanto se le por vez ao servir o arquivo inteiro. */
+const STREAM_CHUNK_BYTES = 256 * 1024;
 
 const EXTENSION_BY_MIME: Record<string, string> = {
   "audio/mpeg": "mp3",
@@ -18,61 +32,125 @@ const EXTENSION_BY_MIME: Record<string, string> = {
   "video/webm": "webm",
 };
 
-export async function saveAudio(id: string, file: File): Promise<string> {
-  await mkdir(UPLOADS_DIR, { recursive: true });
+export type AudioBackend = "local" | "blob" | "none";
+
+/**
+ * Onde os audios sao guardados:
+ *
+ * - `blob`  — Vercel Blob, quando o token existe. E o caminho de producao.
+ * - `local` — disco, em desenvolvimento.
+ * - `none`  — serverless sem Blob configurado. Nao ha disco que sobreviva a
+ *             requisicao, entao o app roda sem guardar audio: a transcricao,
+ *             a forma de onda e os falantes continuam funcionando, so nao da
+ *             para reproduzir o original.
+ */
+export function audioBackend(): AudioBackend {
+  if (process.env.BLOB_READ_WRITE_TOKEN) return "blob";
+  if (process.env.VERCEL) return "none";
+  return "local";
+}
+
+/**
+ * Guarda o audio e devolve a referencia que vai para o banco: o nome do arquivo
+ * (local) ou a URL do blob. Devolve null quando nao ha onde guardar — perder a
+ * reproducao e melhor do que perder a transcricao.
+ */
+export async function saveAudio(id: string, file: File): Promise<string | null> {
+  if (file.size > MAX_UPLOAD_BYTES) return null;
+
+  const backend = audioBackend();
+  if (backend === "none") return null;
 
   const fileName = `${id}.${extensionFor(file)}`;
-  const bytes = Buffer.from(await file.arrayBuffer());
-  await writeFile(path.join(UPLOADS_DIR, fileName), bytes);
 
+  if (backend === "blob") {
+    const { put } = await import("@vercel/blob");
+    // O sufixo aleatorio deixa a URL nao adivinhavel, ja que o blob e publico.
+    const blob = await put(`audios/${fileName}`, file, {
+      access: "public",
+      addRandomSuffix: true,
+      contentType: file.type || "application/octet-stream",
+    });
+    return blob.url;
+  }
+
+  await mkdir(UPLOADS_DIR, { recursive: true });
+  await writeFile(path.join(UPLOADS_DIR, fileName), Buffer.from(await file.arrayBuffer()));
   return fileName;
 }
 
-export async function deleteAudio(fileName: string | null): Promise<void> {
-  const target = resolveAudioPath(fileName);
-  if (!target) return;
+export async function deleteAudio(referencia: string | null): Promise<void> {
+  if (!referencia) return;
+
+  if (isBlobUrl(referencia)) {
+    try {
+      const { del } = await import("@vercel/blob");
+      await del(referencia);
+    } catch {
+      // Blob ja removido ou token ausente: apagar o registro ainda deve valer.
+    }
+    return;
+  }
+
+  const alvo = resolveLocalPath(referencia);
+  if (!alvo) return;
 
   try {
-    await unlink(target);
+    await unlink(alvo);
   } catch (error) {
-    // Arquivo ja removido na mao: apagar o registro ainda deve funcionar.
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
 }
 
-export type AudioFile = {
-  path: string;
-  size: number;
-  contentType: string;
-};
+/**
+ * Onde o audio esta, do ponto de vista de quem vai responder a requisicao.
+ * No Blob a resposta e um redirecionamento: o CDN da Vercel ja trata `Range`
+ * sozinho e nao faz sentido passar os bytes pela funcao.
+ */
+export type AudioLocation =
+  | { kind: "redirect"; url: string }
+  | { kind: "file"; path: string; size: number; contentType: string };
 
-export async function statAudio(fileName: string | null): Promise<AudioFile | null> {
-  const target = resolveAudioPath(fileName);
-  if (!target) return null;
+export async function locateAudio(referencia: string | null): Promise<AudioLocation | null> {
+  if (!referencia) return null;
+  if (isBlobUrl(referencia)) return { kind: "redirect", url: referencia };
+
+  const alvo = resolveLocalPath(referencia);
+  if (!alvo) return null;
 
   try {
-    const info = await stat(target);
-    return { path: target, size: info.size, contentType: contentTypeFor(target) };
+    const info = await stat(alvo);
+    return { kind: "file", path: alvo, size: info.size, contentType: contentTypeFor(alvo) };
   } catch {
     return null;
   }
 }
 
-/**
- * Maior pedaco devolvido numa unica resposta. O cliente de midia pede o resto
- * em novas requisicoes com `Range`, entao um audio de uma hora nunca precisa
- * caber inteiro na memoria.
- */
-export const MAX_CHUNK_BYTES = 4 * 1024 * 1024;
+/** Le um intervalo fechado [start, end] de um arquivo local. */
+export async function readAudioRange(
+  file: Extract<AudioLocation, { kind: "file" }>,
+  start: number,
+  end: number,
+): Promise<Buffer> {
+  const length = end - start + 1;
+  const buffer = Buffer.alloc(length);
 
-/** Quanto se le por vez ao servir o arquivo inteiro. */
-const STREAM_CHUNK_BYTES = 256 * 1024;
+  const handle = await open(file.path, "r");
+  try {
+    const { bytesRead } = await handle.read(buffer, 0, length, start);
+    return bytesRead === length ? buffer : buffer.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
 
 /**
- * Serve o arquivo completo sem carrega-lo todo na memoria. O stream e
+ * Serve o arquivo inteiro sem carrega-lo todo na memoria. O stream e
  * pull-based: cada pedaco so e lido quando o consumidor pede o anterior.
  */
-export function audioStream(file: AudioFile): ReadableStream<Uint8Array> {
+export function audioStream(
+  file: Extract<AudioLocation, { kind: "file" }>,
+): ReadableStream<Uint8Array> {
   let handle: Awaited<ReturnType<typeof open>> | null = null;
   let position = 0;
 
@@ -101,38 +179,21 @@ export function audioStream(file: AudioFile): ReadableStream<Uint8Array> {
       controller.enqueue(new Uint8Array(buffer.subarray(0, bytesRead)));
     },
     async cancel() {
-      // O usuario fechou a pagina no meio do download.
       await handle?.close();
       handle = null;
     },
   });
 }
 
-/** Le um intervalo fechado [start, end] do arquivo. */
-export async function readAudioRange(
-  file: AudioFile,
-  start: number,
-  end: number,
-): Promise<Buffer> {
-  const length = end - start + 1;
-  const buffer = Buffer.alloc(length);
-
-  const handle = await open(file.path, "r");
-  try {
-    const { bytesRead } = await handle.read(buffer, 0, length, start);
-    return bytesRead === length ? buffer : buffer.subarray(0, bytesRead);
-  } finally {
-    await handle.close();
-  }
+function isBlobUrl(referencia: string): boolean {
+  return referencia.startsWith("http://") || referencia.startsWith("https://");
 }
 
 /**
  * Resolve o nome guardado no banco para um caminho absoluto, recusando
  * qualquer coisa que tente escapar da pasta de uploads.
  */
-function resolveAudioPath(fileName: string | null): string | null {
-  if (!fileName) return null;
-
+function resolveLocalPath(fileName: string): string | null {
   const resolved = path.resolve(UPLOADS_DIR, fileName);
   const root = path.resolve(UPLOADS_DIR);
   if (resolved !== root && !resolved.startsWith(root + path.sep)) return null;

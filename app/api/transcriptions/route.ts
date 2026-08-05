@@ -47,7 +47,11 @@ export async function POST(request: Request) {
   const audio = form.get("audio");
   if (audio instanceof File && audio.size > 0) {
     try {
+      // Pode voltar null: arquivo grande demais, ou ambiente sem lugar para
+      // guardar. Nesses casos a transcricao fica sem reproducao, e so.
       const audioPath = await saveAudio(created.id, audio);
+      if (!audioPath) return NextResponse.json(toRecord(created), { status: 201 });
+
       const withAudio = await prisma.transcription.update({
         where: { id: created.id },
         data: { audioPath },

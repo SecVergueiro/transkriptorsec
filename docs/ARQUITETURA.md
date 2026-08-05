@@ -299,10 +299,25 @@ erDiagram
     }
 ```
 
-O áudio original fica em `data/uploads/<id>.<ext>`, **fora de `public/`** para
-não virar uma URL adivinhável. O acesso passa sempre pela rota
-`/api/transcriptions/:id/audio`, que resolve o caminho e recusa qualquer nome
-que tente escapar da pasta de uploads.
+### Onde o áudio fica
+
+`lib/storage.ts` escolhe o destino conforme o ambiente, e é o único lugar do
+código que toca em arquivo:
+
+| Backend | Quando | Onde guarda |
+| --- | --- | --- |
+| `local` | desenvolvimento | `data/uploads/<id>.<ext>`, **fora de `public/`** |
+| `blob` | `BLOB_READ_WRITE_TOKEN` presente | Vercel Blob, com sufixo aleatório na URL |
+| `none` | serverless sem Blob | não guarda — a transcrição continua valendo |
+
+O `none` não é um erro: numa função serverless não existe disco que sobreviva à
+requisição. Em vez de quebrar, o app salva a transcrição sem áudio e perde só a
+reprodução. A forma de onda continua aparecendo, porque ela mora no banco.
+
+No modo `local` o acesso passa pela rota `/api/transcriptions/:id/audio`, que
+resolve o caminho e recusa qualquer nome que tente escapar da pasta de uploads.
+No modo `blob` a rota devolve um **redirecionamento** para a URL do CDN: ele já
+trata `Range` nativamente, e passar os bytes pela função só gastaria banda.
 
 ### Desserialização defensiva
 
@@ -403,7 +418,16 @@ precisa ser um repositório do Hugging Face com export ONNX compatível com o
 como o texto é produzido. Substituir `runTranscription()` por uma chamada HTTP
 mantém intactos o contrato de mensagens, a fila, os exportadores e o CRUD.
 
-**Publicar em serverless.** SQLite local e `data/uploads` não sobrevivem em
-Vercel. Seria preciso trocar o datasource por Postgres ou Turso e mover os áudios
-para um storage de objetos, ajustando `lib/storage.ts` — que é justamente onde
-todo o acesso a arquivo está isolado.
+**Publicar em serverless.** Já funciona. O adapter libSQL atende tanto o arquivo
+local (`file:`) quanto o Turso (`libsql:`), então o schema é o mesmo nos dois
+ambientes, e `lib/storage.ts` troca de backend sozinho conforme as variáveis
+presentes. Basta configurar:
+
+| Variável | Para quê |
+| --- | --- |
+| `DATABASE_URL` | `libsql://...` do Turso |
+| `DATABASE_AUTH_TOKEN` | token do Turso |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob, para guardar o áudio (opcional) |
+
+Sem as duas primeiras o app cai no SQLite local; sem a terceira, roda sem
+guardar áudio.
