@@ -1,36 +1,159 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Transktor
 
-## Getting Started
+Transcritor de áudio que roda o modelo **dentro do navegador**. O arquivo não é
+enviado para nenhuma API de IA: o Whisper é baixado uma vez, fica no cache do
+navegador e a partir daí a transcrição funciona até offline.
 
-First, run the development server:
+Em cima disso há um CRUD completo — as transcrições ficam salvas em SQLite, com
+edição, anotações, reprodução do áudio original sincronizada com o texto e
+exportação de legendas.
+
+## O que faz
+
+- **Transcrição no cliente** — Whisper via [`transformers.js`](https://huggingface.co/docs/transformers.js),
+  acelerado por WebGPU quando disponível, com fallback automático para WASM (CPU).
+- **Quatro modelos** — de `tiny` (~45 MB) a `large-v3-turbo` (~800 MB), escolhidos na interface.
+- **Player com forma de onda** — a silhueta do áudio é extraída do PCM durante a
+  transcrição e desenhada em SVG; dá para clicar para navegar, usar as setas do
+  teclado e mudar a velocidade de reprodução.
+- **Timestamps por trecho** — clicar num trecho leva o player até aquele ponto,
+  e o trecho em reprodução fica destacado.
+- **Separação de falantes** (experimental) — `pyannote-segmentation-3.0` rodando
+  em janelas sobrepostas, com costura de identidade entre janelas.
+- **Exportação** — SRT, VTT, texto corrido e texto com marcação de tempo.
+- **Processamento em lote** — vários arquivos entram numa fila e são transcritos em sequência.
+- **CRUD** — listar, abrir, renomear, anotar e excluir; o áudio guardado é apagado junto.
+
+## Stack
+
+| Camada | Escolha |
+| --- | --- |
+| Framework | Next.js 16 (App Router) + React 19 + TypeScript |
+| Estilo | Tailwind CSS v4 |
+| Banco | SQLite via Prisma 7 (driver adapter `better-sqlite3`) |
+| IA | `@huggingface/transformers` v4 (ONNX Runtime Web) num Web Worker |
+| Testes | test runner nativo do Node, sem dependências extras |
+
+## Como rodar
+
+Requer Node 20+ (desenvolvido no Node 24).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npx prisma migrate dev     # cria prisma/dev.db
+npm run dev                # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Não é preciso configurar nada antes: o banco padrão é um SQLite dentro do
+próprio repositório. Para apontar para outro, copie `.env.example` para `.env`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Para a transcrição acelerada, use um navegador com WebGPU (Chrome ou Edge
+recentes). Sem WebGPU tudo continua funcionando em WASM, só mais devagar —
+convém escolher o modelo `tiny` ou `base` nesse caso.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Outros comandos
 
-## Learn More
+```bash
+npm test           # 36 testes das funções puras
+npm run build      # build de produção
+npm run db:studio  # inspecionar o banco
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Documentação
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **[docs/ARQUITETURA.md](docs/ARQUITETURA.md)** — como as peças se encaixam, o
+  fluxo de uma transcrição, o algoritmo de diarização e suas limitações, o
+  modelo de dados e como estender o projeto.
+- **[docs/API.md](docs/API.md)** — referência dos endpoints REST, com os
+  formatos de requisição e resposta.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Como está organizado
 
-## Deploy on Vercel
+```
+app/
+  page.tsx                      lista de transcrições
+  nova/page.tsx                 upload e fila
+  transcricoes/[id]/page.tsx    detalhe
+  api/transcriptions/           REST: list, create, read, update, delete, áudio
+components/
+  TranscriberPanel.tsx          fila em lote e diálogo com o worker
+  TranscriptDetail.tsx          transcrição sincronizada, edição e exportação
+  AudioPlayer.tsx               player com forma de onda e faixa de falantes
+  WaveformStrip.tsx             forma de onda estática da listagem
+lib/
+  exporters.ts                  SRT, VTT e texto (funções puras, testadas)
+  diarization.ts                costura de janelas e atribuição de falantes
+  audio.ts                      decodificação e extração dos picos
+  time.ts, models.ts, speakers.ts  utilidades
+  storage.ts, records.ts        arquivos de áudio e serialização
+workers/
+  transcriber.worker.ts         Whisper + pyannote fora da thread principal
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+O trabalho pesado fica todo no Web Worker, então a interface continua
+responsiva enquanto um áudio longo é processado.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Decisões que valem explicação
+
+**Por que no navegador, e não numa API.** Uma API de transcrição custa por
+minuto de áudio e exige chave. Rodando no cliente o custo de operação é zero, o
+áudio não sai da máquina do usuário e o projeto pode ser publicado sem nenhum
+segredo configurado. O preço é o download inicial do modelo e a dependência do
+hardware de quem acessa.
+
+**Por que o áudio é decodificado fora do worker.** A Web Audio API não existe
+dentro de um Worker. O arquivo é decodificado para PCM mono a 16 kHz na thread
+principal e o buffer é *transferido* (não copiado) para o worker, o que evita
+duplicar dezenas de MB.
+
+**Como a diarização funciona — e onde ela falha.** O `pyannote-segmentation-3.0`
+foi treinado em janelas de 10 segundos e numera os falantes **localmente**: o
+"falante 0" de uma janela não é necessariamente o mesmo da janela seguinte. O
+áudio é percorrido em janelas de 10 s com 2 s de sobreposição, e as identidades
+são costuradas comparando quem fala na região sobreposta (`lib/diarization.ts`).
+
+Isso funciona bem numa conversa entre duas pessoas, mas **não é diarização de
+verdade**: falta a etapa de *embeddings* de voz com clusterização global. Em
+áudios longos, com muitas trocas ou vozes parecidas, a identidade pode trocar no
+meio. Por isso a opção aparece marcada como experimental na interface.
+
+O modelo também tem classes próprias para fala sobreposta (duas pessoas ao mesmo
+tempo); nesses trechos atribuímos o primeiro falante do par, porque manter a
+continuidade da conversa importa mais do que acertar quem falou por cima de quem.
+A classe de silêncio é descartada — sem isso o silêncio viraria um falante.
+
+**Por que os exportadores são funções puras.** O Whisper às vezes devolve o
+tempo final de um trecho como `null`, e legenda com tempo inválido quebra
+qualquer player. Toda a normalização (tempos ausentes, ordem, duração zero) fica
+isolada em `lib/exporters.ts` e é coberta por testes — é o tipo de código onde
+um erro só aparece no arquivo que o usuário baixou.
+
+**Por que a forma de onda é extraída na hora da transcrição.** O PCM decodificado
+só existe naquele momento — logo depois o buffer é transferido para o worker e
+fica inacessível. Extrair ali custa uma passada linear e evita ter que baixar e
+decodificar o áudio inteiro de novo toda vez que a página abre. São guardados
+180 picos por arquivo (algumas centenas de bytes), usando o **máximo** de cada
+intervalo e não a média: a média achata a fala num traço quase reto, enquanto o
+pico preserva a silhueta que torna a onda reconhecível.
+
+**Por que o progresso da fila é medido, e não animado.** A barra durante a
+transcrição vem do tempo do trecho que o Whisper está decodificando, e a da
+diarização vem da janela atual. Nos estágios que realmente não têm como medir
+(ler o arquivo, salvar), a barra é indeterminada de propósito — uma barra
+determinada que não corresponde a nada é pior do que nenhuma.
+
+**Por que a rota de áudio implementa `Range`.** Sem responder `206 Partial
+Content` o elemento `<audio>` do Chrome não consegue nem ler a duração do
+arquivo, e arrastar a barra de progresso não funciona. Requisições com `Range`
+são respondidas em pedaços de no máximo 4 MB; sem `Range`, o arquivo é servido
+por um stream pull-based. Nos dois casos um áudio de uma hora nunca precisa
+caber inteiro na memória.
+
+## Limitações conhecidas
+
+- O primeiro uso de cada modelo baixa os pesos; em conexão lenta isso demora.
+- Em WASM (sem WebGPU) os modelos maiores ficam impraticáveis.
+- A diarização é aproximada, pelos motivos acima.
+- O banco é SQLite local e os áudios ficam em `data/uploads`. Para publicar em
+  serverless (Vercel, por exemplo) é preciso trocar por Postgres ou Turso e
+  mover os áudios para um storage de objetos.

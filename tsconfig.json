@@ -10,6 +10,9 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
+    // Os modulos de lib/ importam uns aos outros com extensao .ts para que os
+    // testes rodem direto no Node (`node --test`), sem transpilar antes.
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,

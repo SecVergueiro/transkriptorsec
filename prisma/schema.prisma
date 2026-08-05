@@ -1,0 +1,46 @@
+// Esquema do banco. Uma transcricao = um audio processado no navegador
+// e persistido aqui com seus segmentos e falantes.
+
+datasource db {
+  provider = "sqlite"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+model Transcription {
+  id String @id @default(cuid())
+
+  title String
+  notes String?
+
+  // Metadados do arquivo de origem
+  fileName String
+  mimeType String
+  fileSize Int
+  duration Float // em segundos
+
+  // Como foi transcrito
+  modelId  String
+  language String
+  device   String // "webgpu" ou "wasm"
+
+  // Resultado
+  text         String
+  segments     String // JSON: Segment[] (start, end, text, speaker)
+  speakerCount Int    @default(0)
+
+  // Caminho relativo do audio guardado em data/uploads, quando o usuario opta por guardar
+  audioPath String?
+
+  // Picos de amplitude (JSON: number[] de 0 a 100) para desenhar a forma de
+  // onda sem precisar baixar e decodificar o audio de novo.
+  waveform String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+}
