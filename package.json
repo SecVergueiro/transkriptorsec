@@ -1,5 +1,5 @@
 {
-  "name": "transktorsec",
+  "name": "transkriptorsec",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
@@ -27,6 +27,10 @@
     "next": "16.3.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
+  },
+  "comentarioOverrides": "O @huggingface/transformers 4.2.0 fixa onnxruntime-web na versao exata 1.26.0-dev.20260416, que tem uma regressao de 1.25 a 1.26: ao fundir DequantizeLinear em MatMulNBits, dois nos que compartilham o mesmo initializer (as tied embeddings do Whisper, decoder.embed_tokens.weight) quebram a criacao da sessao com 'Missing required scale'. Corrigido em onnxruntime-web 1.27.0 (microsoft/onnxruntime#28326). Como o pin e exato, so um override resolve. Remover quando o transformers subir a dependencia.",
+  "overrides": {
+    "onnxruntime-web": "1.27.0"
   },
   "devDependencies": {
     "@libsql/client": "^0.17.4",

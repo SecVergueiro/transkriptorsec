@@ -1,7 +1,7 @@
 # Arquitetura
 
-Documento de referência do funcionamento interno do Transktor. Para instalação e
-visão geral, veja o [README](../README.md). Para os endpoints, veja
+Documento de referência do funcionamento interno do TranskriptorSec. Para
+instalação e visão geral, veja o [README](../README.md). Para os endpoints, veja
 [API.md](./API.md).
 
 ## A ideia central

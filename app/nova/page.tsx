@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { TranscriberPanel } from "@/components/TranscriberPanel";
 
 export const metadata: Metadata = {
-  title: "Nova transcricao — Transktor",
+  title: "Nova transcricao — TranskriptorSec",
 };
 
 export default function NovaTranscricaoPage() {

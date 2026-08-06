@@ -1,4 +1,4 @@
-# Transktor
+# TranskriptorSec
 
 [![CI](https://github.com/SecVergueiro/transkriptorsec/actions/workflows/ci.yml/badge.svg)](https://github.com/SecVergueiro/transkriptorsec/actions/workflows/ci.yml)
 

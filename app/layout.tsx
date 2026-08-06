@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Transktor — transcricao de audio no navegador",
+  title: "TranskriptorSec — transcricao de audio no navegador",
   description:
     "Transcreve audio com Whisper rodando no proprio navegador, separa falantes e exporta legendas SRT e VTT.",
 };
@@ -44,14 +44,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
         <header className="relative z-30 border-b border-line/80 bg-canvas/80 backdrop-blur-md">
           <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-4">
-            <Link href="/" className="flex items-center gap-2.5" aria-label="Transktor, inicio">
+            <Link href="/" className="flex items-center gap-2.5" aria-label="TranskriptorSec, inicio">
               <span
                 aria-hidden
                 className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-accent-ink"
               >
                 <WaveIcon />
               </span>
-              <span className="text-[15px] font-semibold tracking-tight">Transktor</span>
+              <span className="text-[15px] font-semibold tracking-tight">TranskriptorSec</span>
             </Link>
 
             <nav className="flex items-center gap-1 text-sm">

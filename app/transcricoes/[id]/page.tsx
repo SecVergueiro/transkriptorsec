@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     select: { title: true },
   });
 
-  return { title: row ? `${row.title} — Transktor` : "Transcricao nao encontrada" };
+  return { title: row ? `${row.title} — TranskriptorSec` : "Transcricao nao encontrada" };
 }
 
 export default async function TranscricaoPage({ params }: Props) {

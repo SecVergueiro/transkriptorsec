@@ -1,6 +1,6 @@
 # Referência da API
 
-Rotas REST do Transktor. Todas ficam sob `/api/transcriptions` e rodam no
+Rotas REST do TranskriptorSec. Todas ficam sob `/api/transcriptions` e rodam no
 runtime Node do Next.
 
 Não há autenticação: o projeto é feito para rodar localmente, na máquina do
