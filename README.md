@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/SecVergueiro/transkriptorsec/actions/workflows/ci.yml/badge.svg)](https://github.com/SecVergueiro/transkriptorsec/actions/workflows/ci.yml)
 
+**No ar:** [transkriptorsec.vercel.app](https://transkriptorsec.vercel.app) — o
+modelo é baixado na primeira transcrição, então o primeiro uso demora; prefira
+`tiny` ou `base` para experimentar.
+
 Transcritor de áudio que roda o modelo **dentro do navegador**. O arquivo não é
 enviado para nenhuma API de IA: o Whisper é baixado uma vez, fica no cache do
 navegador e a partir daí a transcrição funciona até offline.
@@ -140,6 +144,28 @@ O modelo também tem classes próprias para fala sobreposta (duas pessoas ao mes
 tempo); nesses trechos atribuímos o primeiro falante do par, porque manter a
 continuidade da conversa importa mais do que acertar quem falou por cima de quem.
 A classe de silêncio é descartada — sem isso o silêncio viraria um falante.
+
+**Por que o `onnxruntime-web` está preso por `overrides`.** A criação da sessão
+ONNX passou a falhar em produção com `Missing required scale`, e o build
+continuava verde — o erro só aparecia no navegador de quem tentava transcrever.
+
+A causa está numa regressão do ONNX Runtime 1.25/1.26: ao fundir
+`DequantizeLinear` em `MatMulNBits`, dois nós que compartilham o mesmo
+*initializer* quebram a criação da sessão. O Whisper cai exatamente nisso, porque
+`decoder.embed_tokens.weight` é uma *tied embedding* — a mesma matriz serve à
+entrada do decoder e à projeção de saída. Foi corrigido no
+[onnxruntime#28326](https://github.com/microsoft/onnxruntime/pull/28326),
+liberado na 1.27.0.
+
+Só que o `@huggingface/transformers` v4 fixa o `onnxruntime-web` numa **versão
+exata** de pré-lançamento, não num intervalo — então atualizar o pacote de cima
+não resolveria. Daí o `overrides` no `package.json`, que sai quando o
+`transformers` subir a dependência.
+
+A verificação foi feita criando a sessão sobre os **dois** decoders que o app
+usa, porque `dtypeFor()` escolhe quantizações diferentes por dispositivo: o `q8`
+do caminho WASM e o `q4` do caminho WebGPU. Testar só um deixaria metade dos
+usuários sem cobertura.
 
 **Por que os exportadores são funções puras.** O Whisper às vezes devolve o
 tempo final de um trecho como `null`, e legenda com tempo inválido quebra
