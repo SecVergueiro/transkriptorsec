@@ -5,6 +5,24 @@ import { PrismaClient } from "@/generated/prisma/client";
 /** Banco local, dentro do repositorio, quando nada for configurado. */
 const DEFAULT_DATABASE_URL = "file:./prisma/dev.db";
 
+/**
+ * Remove aspas que envolvam o valor inteiro.
+ *
+ * No `.env` escrevemos `DATABASE_URL="libsql://..."` e o dotenv descarta as
+ * aspas ao ler. Quem copia essa linha para o painel da Vercel acaba colando as
+ * aspas junto, e elas passam a fazer parte do valor: o adapter recebe
+ * `"libsql://..."` com as aspas e responde `URL_INVALID`. Como aspas nas pontas
+ * nunca sao legitimas nem numa URL nem num JWT, descartar aqui e seguro.
+ */
+function semAspas(valor: string) {
+  const limpo = valor.trim();
+  const aspa = limpo[0];
+  if ((aspa === '"' || aspa === "'") && limpo.length > 1 && limpo.at(-1) === aspa) {
+    return limpo.slice(1, -1);
+  }
+  return limpo;
+}
+
 // O Next recria os modulos a cada recompilacao em dev; sem esse cache global
 // abririamos uma conexao nova a cada alteracao de arquivo.
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
@@ -16,8 +34,10 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
  * nada.
  */
 function createPrismaClient() {
-  const url = process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL;
-  const authToken = process.env.DATABASE_AUTH_TOKEN;
+  const url = semAspas(process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL);
+  const authToken = process.env.DATABASE_AUTH_TOKEN
+    ? semAspas(process.env.DATABASE_AUTH_TOKEN)
+    : undefined;
 
   const adapter = new PrismaLibSql({
     url,

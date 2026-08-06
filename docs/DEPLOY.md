@@ -56,6 +56,15 @@ mesmo adapter, sem mudar nada no código.
    | `DATABASE_URL` | a URL `libsql://...` do Turso |
    | `DATABASE_AUTH_TOKEN` | o token do Turso |
 
+   > **Cole o valor sem as aspas.** No `.env` escrevemos
+   > `DATABASE_URL="libsql://..."`, e o dotenv descarta as aspas ao ler. Copiar
+   > a linha inteira para o painel faz as aspas virarem parte do valor, e aí o
+   > build passa mas toda requisição responde `500`. Nos logs aparece
+   > `URL_INVALID: The URL '"libsql://..."' is not in a valid format`; com a
+   > URL certa e o token entre aspas, um `SERVER_ERROR ... HTTP status 400`.
+   > `lib/prisma.ts` remove aspas nas pontas para tolerar o deslize, mas o
+   > painel deve guardar o valor limpo.
+
 3. Faça o deploy. A cada push na `main` a Vercel republica sozinha.
 
 O `postinstall` roda `prisma generate`, porque o cliente gerado não é
