@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "PowerShell($py = Get-Command python -ErrorAction SilentlyContinue; if \\($py\\) { \"python: $\\($py.Source\\)\"; python --version } else { \"python: nao encontrado\" }; $node = Get-Command node -ErrorAction SilentlyContinue; if \\($node\\) { \"node: $\\($node.Source\\)\"; node --version } else { \"node: nao encontrado\" }; $ff = Get-Command ffmpeg -ErrorAction SilentlyContinue; if \\($ff\\) { \"ffmpeg: $\\($ff.Source\\)\" } else { \"ffmpeg: nao encontrado\" })",
-      "WebSearch"
-    ]
-  }
-}

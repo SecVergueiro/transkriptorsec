@@ -51,3 +51,6 @@ next-env.d.ts
 
 # audios de teste: baixados e gerados por npm run eval:audio
 /eval/fixtures
+
+# Configuração local do Claude Code (permissões desta máquina)
+.claude/settings.local.json
